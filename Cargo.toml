@@ -17,5 +17,6 @@ categories = [
 ]
 
 [profile.release]
-strip = true
 lto = true
+strip = true
+trim-paths = "object"

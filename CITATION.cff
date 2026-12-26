@@ -21,10 +21,7 @@ identifiers:
     value: "https://arxiv.org/abs/2203.14277"
 repository-code: "https://github.com/dhruvildave/uast"
 url: "https://uast.dev"
-repository:
-  - "https://github.com/dhruvildave/uast.rs"
-  - "https://github.com/aneri0x4f/uast-cli"
-  - "https://github.com/dhruvildave/uast"
+repository: "https://github.com/dhruvildave/uast.rs"
 keywords:
   - Human-Computer Interaction (cs.HC)
   - "FOS: Computer and information sciences, H.5.2"
