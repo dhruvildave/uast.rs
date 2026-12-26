@@ -93,14 +93,3 @@ fn convertor(dn: &str, out: &mut String) {
 pub fn slp_to_iast(dn: &str) -> String {
     split_line_and_convert(convertor, dn)
 }
-
-#[cfg(test)]
-mod invariants {
-    use super::*;
-    use crate::utils::keys_strictly_increasing;
-
-    #[test]
-    fn table_is_strictly_sorted() {
-        assert!(keys_strictly_increasing(CHAR_DICT));
-    }
-}

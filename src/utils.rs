@@ -62,6 +62,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn lookup_table_preserves_block_edges_and_leaves_gaps_unmapped() {
+        // Exercise the first and last slots of a nonzero block, in reverse order.
+        let entries = [('\u{097f}', "last"), ('\u{0900}', "first")];
+        let table = lookup_table(&entries, DEVANĀGARĪ_START);
+
+        assert_eq!(table[0], Some("first"));
+        assert_eq!(table[BLOCK_SIZE - 1], Some("last"));
+        assert!(table[1..BLOCK_SIZE - 1].iter().all(Option::is_none));
+    }
+
+    #[test]
+    #[should_panic(expected = "table[index].is_none()")]
+    fn lookup_table_rejects_duplicate_keys() {
+        lookup_table(&[('k', "k"), ('k', "kh")], ASCII_START);
+    }
+
+    #[test]
     fn strictly_increasing_rejects_unsorted_and_duplicate_keys() {
         assert!(strictly_increasing([1, 2, 3]));
         assert!(strictly_increasing(Vec::<i32>::new()));
