@@ -2,30 +2,50 @@
 
 pub(crate) fn split_line_and_convert<F>(f: F, s: &str) -> String
 where
-    F: Fn(&str) -> String,
+    F: Fn(&str, &mut String),
 {
     let mut res = String::with_capacity(s.len());
 
+    // Insert one ASCII space between input words, even if a word maps to nothing.
     for (i, word) in s.split_whitespace().enumerate() {
         if i > 0 {
             res.push(' ');
         }
-        res.push_str(&f(word));
+        f(word, &mut res);
     }
     res
 }
 
-pub(crate) fn binary_search<U, V, F>(arr: &[(char, U)], c: char, f: F) -> Option<V>
-where
-    U: Copy,
-    F: Fn(U) -> V,
-{
-    let i = arr.binary_search_by_key(&c, |&(key, _)| key).ok()?;
-    Some(f(arr[i].1))
+/// First code point of the ASCII block. ASCII characters index the table directly.
+pub(crate) const ASCII_START: usize = 0x0000;
+
+/// First code point of the Devanāgarī block, shared by both conversion tables.
+pub(crate) const DEVANĀGARĪ_START: usize = 0x0900;
+
+/// Number of code points in each input block, ASCII (U+0000–U+007F)
+/// and Devanāgarī (U+0900–U+097F).
+pub(crate) const BLOCK_SIZE: usize = 0x80;
+
+/// Expand a sparse mapping for one input block at compile time.
+/// Missing entries stay unmapped, including gaps inside the block.
+pub(crate) const fn lookup_table<T: Copy>(
+    entries: &[(char, T)],
+    start: usize,
+) -> [Option<T>; BLOCK_SIZE] {
+    let mut table = [None; BLOCK_SIZE];
+    // Walk the zero-based source slice one entry at a time during const evaluation.
+    let mut i = 0;
+    while i < entries.len() {
+        let (key, value) = entries[i];
+        let index = key as usize - start;
+        assert!(table[index].is_none());
+        table[index] = Some(value);
+        i += 1;
+    }
+    table
 }
 
 /// Whether `items` are strictly increasing: sorted, with no duplicates.
-/// Every binary search over a lookup table in this crate relies on that.
 #[cfg(test)]
 pub(crate) fn strictly_increasing<K: PartialOrd>(items: impl IntoIterator<Item = K>) -> bool {
     items.into_iter().is_sorted_by(|a, b| a < b)

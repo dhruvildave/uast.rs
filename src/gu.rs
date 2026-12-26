@@ -1,8 +1,9 @@
 //! देवनागरी to ગુજરાતી
 
-use crate::utils::{binary_search, split_line_and_convert};
+use crate::utils::{lookup_table, split_line_and_convert, BLOCK_SIZE, DEVANĀGARĪ_START};
 
-static CHAR_DICT: &[(char, char); 80] = &[
+/// Only these Devanāgarī characters map to Gujarātī. Both daṇḍas stay unchanged.
+static CHAR_DICT: &[(char, char)] = &[
     ('ँ', 'ઁ'),
     ('ं', 'ં'),
     ('ः', 'ઃ'),
@@ -85,12 +86,17 @@ static CHAR_DICT: &[(char, char); 80] = &[
     ('॰', '૰'),
 ];
 
+static LOOKUP: [Option<char>; BLOCK_SIZE] = lookup_table(CHAR_DICT, DEVANĀGARĪ_START);
+
 fn get_char(c: char) -> Option<char> {
-    binary_search(CHAR_DICT, c, |i| i)
+    LOOKUP
+        .get((c as usize).wrapping_sub(DEVANĀGARĪ_START))
+        .copied()
+        .flatten()
 }
 
-fn convertor(dn: &str) -> String {
-    dn.chars().filter_map(get_char).collect()
+fn convertor(dn: &str, out: &mut String) {
+    out.extend(dn.chars().filter_map(get_char));
 }
 
 /// This function converts देवनागरी to ગુજરાતી.
@@ -115,7 +121,6 @@ mod invariants {
 
     #[test]
     fn table_is_strictly_sorted() {
-        // `utils::binary_search` needs the table sorted by its char key.
         assert!(keys_strictly_increasing(CHAR_DICT));
     }
 }

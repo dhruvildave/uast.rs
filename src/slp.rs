@@ -1,8 +1,9 @@
 //! SLP1 to IAST
 
-use crate::utils::{binary_search, split_line_and_convert};
+use crate::utils::{lookup_table, split_line_and_convert, ASCII_START, BLOCK_SIZE};
 
-static CHAR_DICT: &[(char, &str); 63] = &[
+/// Case-sensitive SLP1 keys and their IAST spellings, including digits and punctuation.
+static CHAR_DICT: &[(char, &str)] = &[
     ('\'', "'"),
     ('.', "."),
     ('0', "0"),
@@ -68,12 +69,14 @@ static CHAR_DICT: &[(char, &str); 63] = &[
     ('~', "ã"),
 ];
 
+static LOOKUP: [Option<&'static str>; BLOCK_SIZE] = lookup_table(CHAR_DICT, ASCII_START);
+
 fn get_char(c: char) -> Option<&'static str> {
-    binary_search(CHAR_DICT, c, |i| i)
+    LOOKUP.get(c as usize).copied().flatten()
 }
 
-fn convertor(dn: &str) -> String {
-    dn.chars().filter_map(get_char).collect()
+fn convertor(dn: &str, out: &mut String) {
+    out.extend(dn.chars().filter_map(get_char));
 }
 
 /// This function converts SLP to IAST
@@ -98,7 +101,6 @@ mod invariants {
 
     #[test]
     fn table_is_strictly_sorted() {
-        // `utils::binary_search` needs the table sorted by its char key.
         assert!(keys_strictly_increasing(CHAR_DICT));
     }
 }

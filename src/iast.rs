@@ -1,228 +1,134 @@
 //! देवनागरी to IAST
 
-use crate::utils::{binary_search, split_line_and_convert};
+use crate::utils::{lookup_table, split_line_and_convert, BLOCK_SIZE, DEVANĀGARĪ_START};
 
-type T = (char, &'static str);
-
-struct ScriptSpecials {
-    om: char,
-    halanta: char,
-    visarga: char,
-    anusvāra: char,
-    candrabindu: char,
-    saṃkṣipta: char,
+#[derive(Clone, Copy)]
+enum Glyph {
+    Initial(&'static str),
+    Sign(&'static str),
+    Consonant(&'static str),
+    Misc(&'static str),
+    Literal,
 }
 
-struct Script<'a> {
-    vowels: &'a [T; 14],
-    vowel_signs: &'a [T; 13],
-    consonants: &'a [T; 34],
-    misc: &'a [T; 14],
-    specials: &'a ScriptSpecials,
-}
+use Glyph::*;
 
-static CHAR_DICT: &Script = &Script {
-    vowels: &[
-        ('अ', "a"),
-        ('आ', "ā"),
-        ('इ', "i"),
-        ('ई', "ī"),
-        ('उ', "u"),
-        ('ऊ', "ū"),
-        ('ऋ', "ṛ"),
-        ('ऌ', "ḷ"),
-        ('ए', "e"),
-        ('ऐ', "ai"),
-        ('ओ', "o"),
-        ('औ', "au"),
-        ('ॠ', "ṝ"),
-        ('ॡ', "ḹ"),
-    ],
-    vowel_signs: &[
-        ('ा', "ā"),
-        ('ि', "i"),
-        ('ी', "ī"),
-        ('ु', "u"),
-        ('ू', "ū"),
-        ('ृ', "ṛ"),
-        ('ॄ', "ṝ"),
-        ('े', "e"),
-        ('ै', "ai"),
-        ('ो', "o"),
-        ('ौ', "au"),
-        ('ॢ', "ḷ"),
-        ('ॣ', "ḹ"),
-    ],
-    consonants: &[
-        ('क', "k"),
-        ('ख', "kh"),
-        ('ग', "g"),
-        ('घ', "gh"),
-        ('ङ', "ṅ"),
-        ('च', "c"),
-        ('छ', "ch"),
-        ('ज', "j"),
-        ('झ', "jh"),
-        ('ञ', "ñ"),
-        ('ट', "ṭ"),
-        ('ठ', "ṭh"),
-        ('ड', "ḍ"),
-        ('ढ', "ḍh"),
-        ('ण', "ṇ"),
-        ('त', "t"),
-        ('थ', "th"),
-        ('द', "d"),
-        ('ध', "dh"),
-        ('न', "n"),
-        ('प', "p"),
-        ('फ', "ph"),
-        ('ब', "b"),
-        ('भ', "bh"),
-        ('म', "m"),
-        ('य', "y"),
-        ('र', "r"),
-        ('ल', "l"),
-        ('ळ', "ḻ"),
-        ('व', "v"),
-        ('श', "ś"),
-        ('ष', "ṣ"),
-        ('स', "s"),
-        ('ह', "h"),
-    ],
-    misc: &[
-        ('ऽ', "'"),
-        ('।', "."),
-        ('॥', ".."),
-        ('०', "0"),
-        ('१', "1"),
-        ('२', "2"),
-        ('३', "3"),
-        ('४', "4"),
-        ('५', "5"),
-        ('६', "6"),
-        ('७', "7"),
-        ('८', "8"),
-        ('९', "9"),
-        ('ॱ', "-"),
-    ],
-    specials: &ScriptSpecials {
-        om: 'ॐ',
-        anusvāra: 'ं',
-        visarga: 'ः',
-        candrabindu: 'ँ',
-        halanta: '्',
-        saṃkṣipta: '॰',
-    },
-};
+/// Devanāgarī keys tagged with their glyph role in the IAST state machine.
+static CHAR_DICT: &[(char, Glyph)] = &[
+    ('ँ', Misc("ã")),
+    ('ं', Misc("ṃ")),
+    ('ः', Misc("ḥ")),
+    ('अ', Initial("a")),
+    ('आ', Initial("ā")),
+    ('इ', Initial("i")),
+    ('ई', Initial("ī")),
+    ('उ', Initial("u")),
+    ('ऊ', Initial("ū")),
+    ('ऋ', Initial("ṛ")),
+    ('ऌ', Initial("ḷ")),
+    ('ए', Initial("e")),
+    ('ऐ', Initial("ai")),
+    ('ओ', Initial("o")),
+    ('औ', Initial("au")),
+    ('क', Consonant("k")),
+    ('ख', Consonant("kh")),
+    ('ग', Consonant("g")),
+    ('घ', Consonant("gh")),
+    ('ङ', Consonant("ṅ")),
+    ('च', Consonant("c")),
+    ('छ', Consonant("ch")),
+    ('ज', Consonant("j")),
+    ('झ', Consonant("jh")),
+    ('ञ', Consonant("ñ")),
+    ('ट', Consonant("ṭ")),
+    ('ठ', Consonant("ṭh")),
+    ('ड', Consonant("ḍ")),
+    ('ढ', Consonant("ḍh")),
+    ('ण', Consonant("ṇ")),
+    ('त', Consonant("t")),
+    ('थ', Consonant("th")),
+    ('द', Consonant("d")),
+    ('ध', Consonant("dh")),
+    ('न', Consonant("n")),
+    ('प', Consonant("p")),
+    ('फ', Consonant("ph")),
+    ('ब', Consonant("b")),
+    ('भ', Consonant("bh")),
+    ('म', Consonant("m")),
+    ('य', Consonant("y")),
+    ('र', Consonant("r")),
+    ('ल', Consonant("l")),
+    ('ळ', Consonant("ḻ")),
+    ('व', Consonant("v")),
+    ('श', Consonant("ś")),
+    ('ष', Consonant("ṣ")),
+    ('स', Consonant("s")),
+    ('ह', Consonant("h")),
+    ('ऽ', Misc("'")),
+    ('ा', Sign("ā")),
+    ('ि', Sign("i")),
+    ('ी', Sign("ī")),
+    ('ु', Sign("u")),
+    ('ू', Sign("ū")),
+    ('ृ', Sign("ṛ")),
+    ('ॄ', Sign("ṝ")),
+    ('े', Sign("e")),
+    ('ै', Sign("ai")),
+    ('ो', Sign("o")),
+    ('ौ', Sign("au")),
+    ('ॐ', Literal),
+    ('ॠ', Initial("ṝ")),
+    ('ॡ', Initial("ḹ")),
+    ('ॢ', Sign("ḷ")),
+    ('ॣ', Sign("ḹ")),
+    ('।', Misc(".")),
+    ('॥', Misc("..")),
+    ('०', Misc("0")),
+    ('१', Misc("1")),
+    ('२', Misc("2")),
+    ('३', Misc("3")),
+    ('४', Misc("4")),
+    ('५', Misc("5")),
+    ('६', Misc("6")),
+    ('७', Misc("7")),
+    ('८', Misc("8")),
+    ('९', Misc("9")),
+    ('॰', Literal),
+    ('ॱ', Misc("-")),
+];
 
-impl Script<'_> {
-    fn get_vowel(&self, c: char) -> Option<&'static str> {
-        binary_search(self.vowels, c, |i| i)
-    }
+static GLYPHS: [Option<Glyph>; BLOCK_SIZE] = lookup_table(CHAR_DICT, DEVANĀGARĪ_START);
 
-    fn get_misc(&self, c: char) -> Option<&'static str> {
-        binary_search(self.misc, c, |i| i)
-    }
+/// The inherent vowel follows a consonant before another consonant,
+/// a miscellaneous sign or the end of the word.
+const INHERENT_VOWEL: char = 'a';
 
-    fn get_vowelsign(&self, c: char) -> Option<&'static str> {
-        binary_search(self.vowel_signs, c, |i| i)
-    }
-
-    fn get_consonant(&self, c: char) -> Option<&'static str> {
-        binary_search(self.consonants, c, |i| i)
-    }
-
-    fn contains_consonant(&self, c: char) -> bool {
-        binary_search(self.consonants, c, |i| i).is_some()
-    }
-
-    fn contains_misc(&self, c: char) -> bool {
-        binary_search(self.misc, c, |i| i).is_some()
-    }
-}
-
-fn convertor(dn: &str) -> String {
-    let str = dn.to_lowercase().chars().collect::<Vec<char>>();
-
-    // Build the result in one buffer instead of one String per output glyph.
-    let mut out = String::with_capacity(dn.len());
-
-    let mut i = 0;
-
-    // if starts with vowel
-    if let Some(v) = CHAR_DICT.get_vowel(str[i]) {
-        out.push_str(v);
-        i += 1;
-    }
-
-    while i < str.len() {
-        if str[i] == CHAR_DICT.specials.om || str[i] == CHAR_DICT.specials.saṃkṣipta {
-            out.push(str[i]);
-            i += 1;
-            continue;
+fn convertor(dn: &str, out: &mut String) {
+    // Only Devanāgarī can match. Lowercasing neither changes these characters
+    // nor maps any other character into this block. Keep unknowns in the stream:
+    // they interrupt a consonant just like a virāma and consume initial position.
+    let mut pending = false;
+    for (i, c) in dn.chars().enumerate() {
+        let glyph = GLYPHS
+            .get((c as usize).wrapping_sub(DEVANĀGARĪ_START))
+            .copied()
+            .flatten();
+        if pending && matches!(glyph, Some(Consonant(_) | Misc(_))) {
+            out.push(INHERENT_VOWEL);
         }
-
-        if let Some(v) = CHAR_DICT.get_misc(str[i]) {
-            out.push_str(v);
-            i += 1;
-            continue;
+        match glyph {
+            // Independent vowels are recognized only at the start of a word.
+            Some(Initial(v)) if i == 0 => out.push_str(v),
+            Some(Sign(v)) if pending => out.push_str(v),
+            Some(Consonant(v) | Misc(v)) => out.push_str(v),
+            Some(Literal) => out.push(c),
+            _ => {}
         }
-
-        if str[i] == CHAR_DICT.specials.anusvāra {
-            out.push_str("ṃ");
-            i += 1;
-            continue;
-        }
-
-        if str[i] == CHAR_DICT.specials.visarga {
-            out.push_str("ḥ");
-            i += 1;
-            continue;
-        }
-
-        if str[i] == CHAR_DICT.specials.candrabindu {
-            out.push_str("ã");
-            i += 1;
-            continue;
-        }
-
-        if let Some(c) = CHAR_DICT.get_consonant(str[i]) {
-            out.push_str(c);
-
-            if i + 1 == str.len() {
-                out.push('a');
-                i += 1;
-                continue;
-            }
-
-            let v = str[i + 1];
-            if v == CHAR_DICT.specials.halanta {
-                i += 2;
-                continue;
-            }
-
-            if let Some(s) = CHAR_DICT.get_vowelsign(v) {
-                out.push_str(s);
-                i += 2;
-                continue;
-            }
-
-            if CHAR_DICT.contains_consonant(v)
-                || CHAR_DICT.contains_misc(v)
-                || v == CHAR_DICT.specials.anusvāra
-                || v == CHAR_DICT.specials.visarga
-                || v == CHAR_DICT.specials.candrabindu
-            {
-                out.push('a');
-                i += 1;
-                continue;
-            }
-        }
-
-        i += 1;
+        pending = matches!(glyph, Some(Consonant(_)));
     }
-
-    out
+    if pending {
+        out.push(INHERENT_VOWEL);
+    }
 }
 
 /// This function converts देवनागरी to IAST.
@@ -247,10 +153,6 @@ mod invariants {
 
     #[test]
     fn tables_are_strictly_sorted() {
-        // `utils::binary_search` needs every table sorted by its char key.
-        assert!(keys_strictly_increasing(CHAR_DICT.vowels));
-        assert!(keys_strictly_increasing(CHAR_DICT.vowel_signs));
-        assert!(keys_strictly_increasing(CHAR_DICT.consonants));
-        assert!(keys_strictly_increasing(CHAR_DICT.misc));
+        assert!(keys_strictly_increasing(CHAR_DICT));
     }
 }

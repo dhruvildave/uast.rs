@@ -251,3 +251,15 @@ fn uast_lowercases_and_does_not_normalize() {
     assert_eq!(f("a\u{0304}"), f("a"));
     assert_ne!(f("a\u{0304}"), f("\u{0101}"));
 }
+
+#[test]
+fn word_boundaries_and_lookahead() {
+    assert_eq!(crate::uast_to_devanāgarī(" k/x/h  🪷  a "), "ख्  अ");
+    assert_eq!(crate::uast_to_devanāgarī("İ kİ ā ā"), "इ कि अ आ");
+    assert_eq!(
+        crate::devanāgarī_to_iast("क् कक कॐ क🪷ि कं कः"),
+        "k kaka kॐ k kaṃ kaḥ"
+    );
+    assert_eq!(crate::devanāgarī_to_gujarātī("कऄ।॥०"), "ક।॥૦");
+    assert_eq!(crate::slp_to_iast("K 🪷 k"), "kh  k");
+}

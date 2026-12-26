@@ -11,6 +11,7 @@ use uast::*;
 
 const USAGE: &str = "Usage: uast [d|i|g|s]";
 
+/// Print build information and the project and citation links shown by --version.
 fn print_version(out: &mut impl Write) -> io::Result<()> {
     #[cfg(debug_assertions)]
     const BUILD_TYPE: &str = "debug";
@@ -40,6 +41,7 @@ fn ignore_broken_pipe(result: io::Result<()>) -> io::Result<()> {
 
 fn main() -> io::Result<()> {
     let mut args = env::args_os();
+    // argv[0] is the executable. Only one optional mode or flag may follow.
     if args.len() > 2 {
         return Err(Error::new(
             ErrorKind::InvalidInput,
@@ -47,6 +49,7 @@ fn main() -> io::Result<()> {
         ));
     }
 
+    // Skip the executable name and default to Devanāgarī when no mode is given.
     let mode = match args.nth(1) {
         None => "d".to_string(),
         Some(arg) => arg
@@ -56,6 +59,7 @@ fn main() -> io::Result<()> {
 
     let mut stdout = io::stdout().lock();
 
+    // Public one-letter conversion modes and short and long informational flags.
     let f: fn(&str) -> String = match mode.as_str() {
         "d" => uast_to_devanāgarī,
         "i" => devanāgarī_to_iast,
@@ -75,6 +79,7 @@ fn main() -> io::Result<()> {
     loop {
         line.clear();
 
+        // Process one LF-delimited line at a time. A zero-byte read signals EOF.
         // Read raw bytes and decode lossily: invalid UTF-8 becomes U+FFFD, which every converter
         // drops, instead of aborting the rest of the input.
         if stdin.read_until(b'\n', &mut line)? == 0 {

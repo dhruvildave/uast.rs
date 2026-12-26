@@ -21,8 +21,8 @@
 //! | `devanāgarī_to_gujarātī` | ગુજરાતી letters, signs and digits, `।` and `॥` |
 //!
 //! Characters without a mapping are dropped silently, such as zero-width joiners and the combining
-//! marks of decomposed (NFD) text. `uast_to_devanāgarī` and `devanāgarī_to_iast` lowercase the
-//! input before converting it.
+//! marks of decomposed (NFD) text. `uast_to_devanāgarī` lowercases the input.
+//! Case has no effect on `devanāgarī_to_iast`, which only maps Devanāgarī characters.
 //!
 //! A filter on the input does not limit what the output contains, so encode the output for the
 //! place you use it, for example by escaping it before inserting it into HTML. IAST output can
