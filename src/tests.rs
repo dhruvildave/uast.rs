@@ -255,7 +255,7 @@ fn uast_escape_edge_cases() {
     assert_eq!(f("//"), "");
     // An unterminated escape still decodes.
     assert_eq!(f("/om"), "\u{0950}"); // ॐ
-                                      // An apostrophe becomes avagraha, and the following vowel becomes a dependent sign.
+    // An apostrophe becomes avagraha, and the following vowel becomes a dependent sign.
     assert_eq!(f("'i"), "\u{093D}\u{093F}"); // ऽि
 }
 
@@ -295,4 +295,19 @@ fn whitespace_preserves_unmapped_words_and_resets_syllables() {
     );
     // A sign after whitespace cannot attach to the preceding consonant.
     assert_eq!(crate::devanāgarī_to_iast("क  ि क्\tक"), "ka  k ka");
+}
+
+#[test]
+fn iast_long_passages_and_dense_consonants() {
+    // Exercise both compact output and output that outgrows the estimate.
+    // Use an odd count and cross the large-input threshold in both cases.
+    const REPEATS: usize = 44_001;
+    assert_eq!(
+        crate::devanāgarī_to_iast(&"क्".repeat(REPEATS)),
+        "k".repeat(REPEATS)
+    );
+    assert_eq!(
+        crate::devanāgarī_to_iast(&"भ".repeat(REPEATS)),
+        "bha".repeat(REPEATS)
+    );
 }

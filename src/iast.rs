@@ -115,7 +115,18 @@ const INHERENT_VOWEL: char = 'a';
 /// );
 /// ```
 pub fn devanāgarī_to_iast(dn: &str) -> String {
-    let mut out = String::with_capacity(dn.len());
+    // Keep the full reservation for short inputs to avoid reallocating
+    // individual words and sentences. Longer passages typically use about
+    // half the input bytes after conversion from Devanāgarī to IAST.
+    // On smaller inputs, an extra growth step can outweigh the savings.
+    const LARGE_INPUT_BYTES: usize = 128 * 1024;
+    let capacity = if dn.len() >= LARGE_INPUT_BYTES {
+        // Round up so one doubling also covers odd input lengths.
+        dn.len().div_ceil(2)
+    } else {
+        dn.len()
+    };
+    let mut out = String::with_capacity(capacity);
     let mut words = Words::default();
     // Only Devanāgarī can match. Lowercasing neither changes these characters
     // nor maps any other character into this block. Keep unknowns in the stream:
