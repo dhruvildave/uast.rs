@@ -282,3 +282,17 @@ fn word_boundaries_and_lookahead() {
     assert_eq!(crate::devanāgarī_to_gujarātī("कऄ।॥०"), "ક।॥૦");
     assert_eq!(crate::slp_to_iast("K 🪷 k"), "kh  k");
 }
+
+#[test]
+fn whitespace_preserves_unmapped_words_and_resets_syllables() {
+    // An unmapped word still creates a boundary, even at either end of the line.
+    let input = "  🪷\tक\u{2003}\n🪷  अ\r\n🪷 ";
+    assert_eq!(crate::devanāgarī_to_iast(input), " ka  a ");
+    assert_eq!(crate::devanāgarī_to_gujarātī(input), " ક  અ ");
+    assert_eq!(
+        crate::slp_to_iast("  🪷\tK\u{2003}\n🪷  A\r\n🪷 "),
+        " kh  ā "
+    );
+    // A sign after whitespace cannot attach to the preceding consonant.
+    assert_eq!(crate::devanāgarī_to_iast("क  ि क्\tक"), "ka  k ka");
+}

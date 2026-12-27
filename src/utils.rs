@@ -1,4 +1,4 @@
-//! Utility function for splitting line and converting
+//! Word boundaries, output helpers and lookup tables shared by the converters.
 
 pub(crate) fn split_line_and_convert<F>(f: F, s: &str) -> String
 where
@@ -14,6 +14,64 @@ where
         f(word, &mut res);
     }
     res
+}
+
+/// Track input words independently of the output. Even a completely unmapped
+/// word counts when deciding where to insert a single ASCII space.
+#[derive(Default)]
+pub(crate) struct Words {
+    in_word: bool,
+    seen_word: bool,
+}
+
+impl Words {
+    pub(crate) fn end_word(&mut self) {
+        self.in_word = false;
+    }
+
+    /// Insert the separator if needed and report whether this character starts a word.
+    pub(crate) fn start_char(&mut self, out: &mut String) -> bool {
+        let initial = !self.in_word;
+        if initial && self.seen_word {
+            out.push(' ');
+        }
+        self.seen_word = true;
+        self.in_word = true;
+        initial
+    }
+}
+
+/// Map independent characters in one pass over UTF-8. The ASCII and
+/// Devanāgarī tables contain no whitespace, so check only lookup misses.
+pub(crate) fn map_line<T>(
+    input: &str,
+    lookup: impl Fn(char) -> Option<T>,
+    push: impl Fn(&mut String, T),
+) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut words = Words::default();
+    for c in input.chars() {
+        let mapped = lookup(c);
+        if mapped.is_none() && c.is_whitespace() {
+            words.end_word();
+            continue;
+        }
+        words.start_char(&mut out);
+        if let Some(value) = mapped {
+            push(&mut out, value);
+        }
+    }
+    out
+}
+
+/// Most IAST mappings emit a single ASCII byte. Avoid a variable-length
+/// string copy in that case. Longer mappings include multibyte characters.
+pub(crate) fn push_iast(out: &mut String, text: &str) {
+    if let [byte] = text.as_bytes() {
+        out.push(char::from(*byte));
+    } else {
+        out.push_str(text);
+    }
 }
 
 /// First code point of the ASCII block. ASCII characters index the table directly.

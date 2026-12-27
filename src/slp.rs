@@ -1,6 +1,6 @@
 //! SLP1 to IAST
 
-use crate::utils::{lookup_table, split_line_and_convert, ASCII_START, BLOCK_SIZE};
+use crate::utils::{lookup_table, map_line, push_iast, ASCII_START, BLOCK_SIZE};
 
 /// Case-sensitive SLP1 keys and their IAST spellings, including digits and punctuation.
 static CHAR_DICT: &[(char, &str)] = &[
@@ -75,10 +75,6 @@ fn get_char(c: char) -> Option<&'static str> {
     LOOKUP.get(c as usize).copied().flatten()
 }
 
-fn convertor(dn: &str, out: &mut String) {
-    out.extend(dn.chars().filter_map(get_char));
-}
-
 /// This function converts SLP to IAST
 ///
 /// ```
@@ -91,5 +87,5 @@ fn convertor(dn: &str, out: &mut String) {
 /// );
 /// ```
 pub fn slp_to_iast(dn: &str) -> String {
-    split_line_and_convert(convertor, dn)
+    map_line(dn, get_char, push_iast)
 }

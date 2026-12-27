@@ -1,6 +1,6 @@
 //! देवनागरी to ગુજરાતી
 
-use crate::utils::{lookup_table, split_line_and_convert, BLOCK_SIZE, DEVANĀGARĪ_START};
+use crate::utils::{lookup_table, map_line, BLOCK_SIZE, DEVANĀGARĪ_START};
 
 /// Only these Devanāgarī characters map to Gujarātī. Both daṇḍas stay unchanged.
 static CHAR_DICT: &[(char, char)] = &[
@@ -95,10 +95,6 @@ fn get_char(c: char) -> Option<char> {
         .flatten()
 }
 
-fn convertor(dn: &str, out: &mut String) {
-    out.extend(dn.chars().filter_map(get_char));
-}
-
 /// This function converts देवनागरी to ગુજરાતી.
 ///
 /// ```
@@ -111,5 +107,5 @@ fn convertor(dn: &str, out: &mut String) {
 /// );
 /// ```
 pub fn devanāgarī_to_gujarātī(dn: &str) -> String {
-    split_line_and_convert(convertor, dn)
+    map_line(dn, get_char, String::push)
 }

@@ -1,6 +1,6 @@
 //! देवनागरी to IAST
 
-use crate::utils::{lookup_table, split_line_and_convert, BLOCK_SIZE, DEVANĀGARĪ_START};
+use crate::utils::{lookup_table, push_iast, Words, BLOCK_SIZE, DEVANĀGARĪ_START};
 
 #[derive(Clone, Copy)]
 enum Glyph {
@@ -103,34 +103,6 @@ static GLYPHS: [Option<Glyph>; BLOCK_SIZE] = lookup_table(CHAR_DICT, DEVANĀGAR�
 /// a miscellaneous sign or the end of the word.
 const INHERENT_VOWEL: char = 'a';
 
-fn convertor(dn: &str, out: &mut String) {
-    // Only Devanāgarī can match. Lowercasing neither changes these characters
-    // nor maps any other character into this block. Keep unknowns in the stream:
-    // they interrupt a consonant just like a virāma and consume initial position.
-    let mut pending = false;
-    for (i, c) in dn.chars().enumerate() {
-        let glyph = GLYPHS
-            .get((c as usize).wrapping_sub(DEVANĀGARĪ_START))
-            .copied()
-            .flatten();
-        if pending && matches!(glyph, Some(Consonant(_) | Misc(_))) {
-            out.push(INHERENT_VOWEL);
-        }
-        match glyph {
-            // Independent vowels are recognized only at the start of a word.
-            Some(Initial(v)) if i == 0 => out.push_str(v),
-            Some(Sign(v)) if pending => out.push_str(v),
-            Some(Consonant(v) | Misc(v)) => out.push_str(v),
-            Some(Literal) => out.push(c),
-            _ => {}
-        }
-        pending = matches!(glyph, Some(Consonant(_)));
-    }
-    if pending {
-        out.push(INHERENT_VOWEL);
-    }
-}
-
 /// This function converts देवनागरी to IAST.
 ///
 /// ```
@@ -143,5 +115,41 @@ fn convertor(dn: &str, out: &mut String) {
 /// );
 /// ```
 pub fn devanāgarī_to_iast(dn: &str) -> String {
-    split_line_and_convert(convertor, dn)
+    let mut out = String::with_capacity(dn.len());
+    let mut words = Words::default();
+    // Only Devanāgarī can match. Lowercasing neither changes these characters
+    // nor maps any other character into this block. Keep unknowns in the stream:
+    // they interrupt a consonant just like a virāma and consume initial position.
+    let mut pending = false;
+    for c in dn.chars() {
+        let glyph = GLYPHS
+            .get((c as usize).wrapping_sub(DEVANĀGARĪ_START))
+            .copied()
+            .flatten();
+        if glyph.is_none() && c.is_whitespace() {
+            if pending {
+                out.push(INHERENT_VOWEL);
+                pending = false;
+            }
+            words.end_word();
+            continue;
+        }
+        let initial = words.start_char(&mut out);
+        if pending && matches!(glyph, Some(Consonant(_) | Misc(_))) {
+            out.push(INHERENT_VOWEL);
+        }
+        match glyph {
+            // Independent vowels are recognized only at the start of a word.
+            Some(Initial(v)) if initial => push_iast(&mut out, v),
+            Some(Sign(v)) if pending => push_iast(&mut out, v),
+            Some(Consonant(v) | Misc(v)) => push_iast(&mut out, v),
+            Some(Literal) => out.push(c),
+            _ => {}
+        }
+        pending = matches!(glyph, Some(Consonant(_)));
+    }
+    if pending {
+        out.push(INHERENT_VOWEL);
+    }
+    out
 }

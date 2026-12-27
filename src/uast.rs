@@ -58,6 +58,14 @@ fn unicode_map_binary_search(c: &str) -> Option<char> {
 }
 
 // An unterminated escape consumes the rest of the word as its key.
+#[cold]
+fn escape(chars: &mut std::str::Chars<'_>) -> Option<char> {
+    let rest = chars.as_str();
+    let (key, tail) = rest.split_once(ESCAPE_DELIMITER).unwrap_or((rest, ""));
+    *chars = tail.chars();
+    unicode_map_binary_search(key)
+}
+
 fn decode(word: &str) -> impl Iterator<Item = char> + '_ {
     let mut chars = word.chars();
     std::iter::from_fn(move || loop {
@@ -65,10 +73,7 @@ fn decode(word: &str) -> impl Iterator<Item = char> + '_ {
         if c != ESCAPE_DELIMITER {
             return Some(c);
         }
-        let rest = chars.as_str();
-        let (key, tail) = rest.split_once(ESCAPE_DELIMITER).unwrap_or((rest, ""));
-        chars = tail.chars();
-        if let Some(mapped) = unicode_map_binary_search(key) {
+        if let Some(mapped) = escape(&mut chars) {
             return Some(mapped);
         }
     })
